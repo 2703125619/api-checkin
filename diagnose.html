@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORS诊断 - 签到APP</title>
+<style>
+body{font-family:system-ui;padding:16px;background:#f5f6f8;color:#333;line-height:1.6}
+h2{font-size:18px}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+label{font-weight:600;font-size:13px;color:#555}
+input{width:100%;padding:8px;margin:6px 0 12px;border:1px solid #ddd;border-radius:6px;font-size:14px}
+button{background:#1989fa;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-size:15px;width:100%}
+.log{background:#111;color:#0f0;font-family:monospace;font-size:12px;padding:10px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.ok{color:#07c160;font-weight:600}
+.fail{color:#ee0a24;font-weight:600}
+</style>
+</head>
+<body>
+<h2>CORS 跨域诊断工具</h2>
+<div class="card">
+  <label>中转站地址</label>
+  <input id="host" value="freeapi.dgbmc.top" placeholder="例如 freeapi.dgbmc.top">
+  <label>账号</label>
+  <input id="user" value="241705024@qq.com">
+  <label>密码</label>
+  <input id="pass" type="password" value="">
+  <button onclick="run()">开始诊断</button>
+</div>
+<div class="card"><div class="log" id="log">等待测试...</div></div>
+<script>
+const log = document.getElementById('log');
+function L(t){ log.textContent += t + '\n'; console.log(t); }
+async function run(){
+  log.textContent='';
+  let host = document.getElementById('host').value.trim().replace(/\/+$/,'');
+  if(!/^https?:\/\//i.test(host)) host='https://'+host;
+  const u = document.getElementById('user').value;
+  const p = document.getElementById('pass').value;
+  L('== 目标: '+host+' ==');
+  L('尝试 POST '+host+'/api/user/login ...');
+  try{
+    const r = await fetch(host+'/api/user/login',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u,password:p}),
+      credentials:'include'
+    });
+    L('HTTP 状态: '+r.status);
+    const t = await r.text();
+    L('返回: '+t);
+    if(t.includes('"success":true')){
+      L('');
+      L('✅ 登录接口跨域成功! 说明CORS放行');
+      L('接下来签到接口若也被拦,需看下面:');
+      // 再试签到
+      try{
+        const j = JSON.parse(t); const uid = j.data && j.data.id;
+        L('尝试签到 (+ New-Api-User 头)...');
+        const r2 = await fetch(host+'/api/user/checkin',{
+          method:'POST',
+          headers:{'Content-Type':'application/json','New-Api-User':String(uid)},
+          body:'{}', credentials:'include'
+        });
+        const t2 = await r2.text();
+        L('签到 HTTP '+r2.status+': '+t2);
+      }catch(e2){ L('签到错误: '+e2.message); }
+    }
+  }catch(e){
+    L('❌ 登录跨域被拦: '+e.message);
+    L('');
+    L('>> 这就说明是 CORS 跨域拦截 <<');
+    L('解决方案: 把页面部署到和中转站同域名');
+  }
+}
+</script>
+</body>
+</html>
