@@ -1,0 +1,8 @@
+{
+  "appId": "com.minis.apicheckin",
+  "appName": "API自动签到",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
